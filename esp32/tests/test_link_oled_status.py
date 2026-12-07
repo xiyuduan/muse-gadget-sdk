@@ -333,6 +333,13 @@ class LinkOledStatusTest(unittest.TestCase):
             out = Path(tmp)
             (out / "oled_defs.inc").write_text(defs)
             (out / "oled_impl.inc").write_text(impl)
+            # main/led_status.h includes esp_err.h (draw_done returns
+            # esp_err_t since v4.1); nothing else on this compile's
+            # include path provides it. The harness below redefines
+            # the same typedef/macros identically, which C11 allows.
+            (out / "esp_err.h").write_text(
+                "#pragma once\ntypedef int esp_err_t;\n#define ESP_OK 0\n"
+                "#define ESP_FAIL -1\n#define ESP_ERR_INVALID_STATE 0x103\n")
             harness = out / "oled_harness.c"
             harness.write_text(HARNESS)
             exe = out / "oled"

@@ -498,8 +498,8 @@ bool led_status_draw_rect(int x, int y, int w, int h, const uint16_t *pixels) {
     return true;
 }
 
-void led_status_draw_done(void) {
-    if (!s_ready) return;
+esp_err_t led_status_draw_done(void) {
+    if (!s_ready) return ESP_ERR_INVALID_STATE;
     xSemaphoreTake(s_panel_lock, portMAX_DELAY);
     xSemaphoreTake(s_lock, portMAX_DELAY);
     bool show = s_image_mode && s_image_dirty;
@@ -512,14 +512,16 @@ void led_status_draw_done(void) {
         }
     }
     xSemaphoreGive(s_lock);
+    esp_err_t err = ESP_OK;
     if (show) {
-        esp_err_t err = s_panel->update_gray4 ? s_panel->update_gray4(s_gray4_frame)
-                                              : s_panel->update(s_frame, s_shown, true);
+        err = s_panel->update_gray4 ? s_panel->update_gray4(s_gray4_frame)
+                                    : s_panel->update(s_frame, s_shown, true);
         if (err == ESP_OK && s_shown && !s_panel->update_gray4) {
             memcpy(s_shown, s_frame, EPD_FRAME_BYTES);
         }
     }
     xSemaphoreGive(s_panel_lock);
+    return err;
 }
 
 void led_status_show_animation(void) {

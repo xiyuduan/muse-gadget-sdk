@@ -526,7 +526,8 @@ bool led_status_draw_rect(int x, int y, int w, int h, const uint16_t *pixels) {
     return true;
 }
 
-void led_status_draw_done(void) {
+esp_err_t led_status_draw_done(void) {
+    return ESP_OK;
 }
 
 JRESULT jd_prepare(JDEC *jd, UINT (*infunc)(JDEC *, BYTE *, UINT), void *pool,

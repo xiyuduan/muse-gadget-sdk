@@ -27,6 +27,11 @@
 CONFIG_IDF_TARGET="esp32s3"
 CONFIG_MUSE_DEVICE_MODEL_ID="muse-gadget-reterminal-e1002"
 CONFIG_MUSE_DEVICE_MODEL_NAME="Seeed reTerminal E1002"
+# v4 two-image pinyin toggle: partitions_reterminal.csv appends the
+# 256 KB "pinyin" partition past prod_bak without moving any existing
+# partition, so flashing the new table needs no erase and keeps
+# pairing/Wi-Fi (NVS).
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_reterminal.csv"
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 
 # No status LED under firmware control that can show colours: the e-paper
@@ -58,3 +63,9 @@ CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 
 # Keep Wi-Fi connected while sleeping between AP DTIM beacons.
 CONFIG_HOMEHUB_WIFI_MIN_MODEM=y
+
+# Power management for automatic light sleep (main/reterminal_power.c,
+# HOMEHUB_RETERMINAL_LIGHT_SLEEP). Same lines as the E1001 profile;
+# see sdkconfig.reterminal-e1001 for why tickless idle is required.
+CONFIG_PM_ENABLE=y
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y

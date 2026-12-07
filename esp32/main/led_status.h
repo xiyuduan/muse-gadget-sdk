@@ -20,6 +20,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "esp_err.h"
+
 typedef enum {
     LED_STATE_BOOT,
     LED_STATE_SETUP_IDLE,
@@ -59,8 +61,13 @@ int led_status_display_bits(void);
 bool led_status_draw_rect(int x, int y, int w, int h, const uint16_t *pixels);
 // The image is complete: e-paper refreshes now, and returns once it has
 // (a second or two in black and white, about 30 s in six colours). LCDs have
-// shown each draw already.
-void led_status_draw_done(void);
+// shown each draw already. Returns ESP_OK when the image is on screen
+// (or there was nothing new to show); on e-paper, the panel refresh
+// error otherwise (e.g. ESP_ERR_TIMEOUT when the controller holds BUSY
+// low). Callers that only draw (image_fetch, the voice boards) ignore
+// it; the pinyin toggle uses it so a failed refresh is reported
+// instead of logged as a success.
+esp_err_t led_status_draw_done(void);
 // Clear the image and bring back the animation and title.
 void led_status_show_animation(void);
 

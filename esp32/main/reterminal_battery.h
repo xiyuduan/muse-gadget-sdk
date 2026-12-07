@@ -33,6 +33,12 @@ extern "C" {
 // Logs and leaves reads failing when ADC setup or calibration fails.
 void reterminal_battery_init(void);
 
+// True when init succeeded and reads can be attempted: the ADC unit and
+// its curve-fitting calibration are both up. False after a failed init
+// (for example, no calibration eFuses), in which case reads always fail
+// and device.health leaves the battery fields null.
+bool reterminal_battery_available(void);
+
 // Sample battery voltage in millivolts and estimate charge in percent (0-100).
 // Voltage depends on load and charging; this is not a fuel-gauge measurement.
 // Returns false when no reading is available, including when the voltage

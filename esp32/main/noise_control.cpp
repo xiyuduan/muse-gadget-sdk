@@ -1638,6 +1638,94 @@ static char *build_register_json(void) {
                 "in seconds; a sensor with no recent reading is null.",
                 nullptr, nullptr);
 #endif
+#if CONFIG_HOMEHUB_RETERMINAL_BUTTONS
+    {
+        cJSON *ack_optional = cJSON_CreateObject();
+        cJSON *ack_param = cJSON_CreateObject();
+        cJSON_AddStringToObject(ack_param, "type", "boolean");
+        cJSON_AddStringToObject(
+            ack_param, "description",
+            "Clear the counts after reading them (default true). "
+            "Pass false to peek without clearing.");
+        cJSON_AddItemToObject(ack_optional, "ack", ack_param);
+        add_command(commands, "buttons.read",
+                    "Read the reTerminal E1001/E1002 white buttons: "
+                    "left_count (GPIO5, previous character) and right_count "
+                    "(GPIO4, next character) since the last acked read, "
+                    "last_direction, last_press_uptime_ms and seq. Each press "
+                    "also writes workspace/e1001-buttons/button-press.json "
+                    "on the VM, so a watcher can react without polling.",
+                    nullptr, ack_optional);
+    }
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_BATTERY
+    add_command(commands, "battery.read",
+                "Read the reTerminal E1001/E1002 battery now: charge in percent "
+                "and cell voltage in millivolts, from GPIO21 enable plus GPIO1 "
+                "ADC with Seeed's voltage curve. Same reading device.health "
+                "reports; charging and USB power are null, this board cannot "
+                "measure them. Percent is a coarse voltage estimate, not a "
+                "fuel-gauge reading.",
+                nullptr, nullptr);
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_PINYIN
+    {
+        // pinyin.save takes both slot and path; pinyin.show takes
+        // slot only; pinyin.status and pinyin.toggle take neither.
+        cJSON *save_optional = cJSON_CreateObject();
+        cJSON *slot_param = cJSON_CreateObject();
+        cJSON_AddStringToObject(slot_param, "type", "string");
+        cJSON_AddStringToObject(slot_param, "description",
+                                "Which stored image: \"without\" (no pinyin) or "
+                                "\"with\" (with pinyin).");
+        cJSON_AddItemToObject(save_optional, "slot", slot_param);
+        cJSON *path_param = cJSON_CreateObject();
+        cJSON_AddStringToObject(path_param, "type", "string");
+        cJSON_AddStringToObject(path_param, "description",
+                                "VM-relative path of the JPEG to store, as for "
+                                "display.draw_file (for example "
+                                "workspace/e1001-buttons/cards/13.jpg).");
+        cJSON_AddItemToObject(save_optional, "path", path_param);
+        add_command(commands, "pinyin.save",
+                    "Store one 800x480 JPEG (about 48 KB, at most 131056 bytes) "
+                    "in a flash slot for the current character: slot \"without\" "
+                    "or \"with\". The image is fetched from the VM over the "
+                    "daemon, as display.draw_file does, and persists across "
+                    "reboot and power-off. Async: returns {\"_async\":true} and "
+                    "delivers {\"ok\":true,\"payload\":{\"slot\",\"bytes\",\"ms\"}} "
+                    "when the image is stored. Save \"without\" then \"with\", "
+                    "then pinyin.show \"without\".",
+                    nullptr, save_optional);
+        add_command(commands, "pinyin.status",
+                    "Report which pinyin images are stored on the reTerminal "
+                    "E1001/E1002 (slot \"without\" and \"with\", each with saved "
+                    "and bytes), whether the pinyin partition exists, and "
+                    "which slot is shown now.",
+                    nullptr, nullptr);
+        cJSON *show_optional = cJSON_CreateObject();
+        cJSON *show_slot_param = cJSON_CreateObject();
+        cJSON_AddStringToObject(show_slot_param, "type", "string");
+        cJSON_AddStringToObject(show_slot_param, "description",
+                                "Which stored image: \"without\" (no pinyin) or "
+                                "\"with\" (with pinyin).");
+        cJSON_AddItemToObject(show_optional, "slot", show_slot_param);
+        add_command(commands, "pinyin.show",
+                    "Draw a stored pinyin image on the reTerminal E1001/E1002 "
+                    "e-paper: slot \"without\" or \"with\". Async: returns "
+                    "{\"_async\":true} and delivers "
+                    "{\"ok\":true,\"payload\":{\"shown\",\"bytes\",\"width\","
+                    "\"height\",\"ms\"}} when the draw finishes.",
+                    nullptr, show_optional);
+        add_command(commands, "pinyin.toggle",
+                    "Flip the reTerminal E1001/E1002 e-paper between the two "
+                    "stored pinyin images (without pinyin <-> with pinyin). "
+                    "Same as pressing either white button. Async: returns "
+                    "{\"_async\":true} and delivers "
+                    "{\"ok\":true,\"payload\":{\"shown\",\"bytes\",\"width\","
+                    "\"height\",\"ms\"}} when the draw finishes.",
+                    nullptr, nullptr);
+    }
+#endif
 #if CONFIG_HOMEHUB_WAVESHARE_154G_SHTC3
     add_command(commands, "sensors.read",
                 "Read the onboard air sensor: temperature in degrees Celsius "

@@ -80,6 +80,15 @@
 #if CONFIG_HOMEHUB_RETERMINAL_SHT4X
 #include "reterminal_sht4x.h"
 #endif
+#if CONFIG_HOMEHUB_RETERMINAL_BUTTONS
+#include "reterminal_buttons.h"
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_PINYIN
+#include "reterminal_pinyin.h"
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_MODEM_SLEEP || CONFIG_HOMEHUB_RETERMINAL_LIGHT_SLEEP
+#include "reterminal_power.h"
+#endif
 #if CONFIG_HOMEHUB_LED_BACKEND_RETERMINAL_UC8179 || \
     CONFIG_HOMEHUB_LED_BACKEND_RETERMINAL_SPECTRA6
 #include "reterminal_battery.h"
@@ -1973,6 +1982,56 @@ static cJSON *bug_report_command(
 
 #endif  // CONFIG_HOMEHUB_BLE_COMMANDS
 
+#if CONFIG_HOMEHUB_RETERMINAL_BATTERY
+// battery.read: an on-demand sample of the reTerminal battery through
+// the SDK's own reterminal_battery module (GPIO21 enable, GPIO1 ADC,
+// Seeed voltage curve; eight samples averaged). device.health already
+// reports the same reading; this command is the direct route to it,
+// and it says why a read failed instead of returning nulls. The
+// divider stays enabled after init (the module's choice, so the ADC
+// settles before a read); the ADC itself is only sampled when this
+// command or device.health asks, so nothing polls the battery.
+// Success follows the sensors.read shape: {"ok":true,"payload":{...}}.
+// charging and usb_power are null: this board cannot measure them.
+static cJSON *reterminal_battery_command(void) {
+    cJSON *result = cJSON_CreateObject();
+    if (!result) return NULL;
+    int mv, pct;
+    if (reterminal_battery_read(&mv, &pct)) {
+        cJSON *payload = cJSON_CreateObject();
+        if (!payload) {
+            cJSON_Delete(result);
+            return NULL;
+        }
+        cJSON_AddBoolToObject(result, "ok", true);
+        cJSON_AddNumberToObject(payload, "battery_pct", pct);
+        cJSON_AddNumberToObject(payload, "battery_mv", mv);
+        cJSON_AddNullToObject(payload, "charging");
+        cJSON_AddNullToObject(payload, "usb_power");
+        cJSON_AddItemToObject(result, "payload", payload);
+        return result;
+    }
+    cJSON_AddBoolToObject(result, "ok", false);
+    cJSON *error = cJSON_AddObjectToObject(result, "error");
+    if (!error) {
+        cJSON_Delete(result);
+        return NULL;
+    }
+    if (!reterminal_battery_available()) {
+        cJSON_AddStringToObject(error, "code", "unavailable");
+        cJSON_AddStringToObject(
+            error, "message",
+            "battery ADC/calibration failed at init; device.health battery fields stay null on this board");
+    } else {
+        cJSON_AddStringToObject(error, "code", "no_reading");
+        cJSON_AddStringToObject(
+            error, "message",
+            "battery read failed or voltage below an empty cell");
+    }
+    return result;
+}
+#endif
+
 static cJSON *on_ws_command(
     const char *command, cJSON *params, const char *request_id,
     noise_ctrl_session_generation_t session_generation) {
@@ -2057,6 +2116,31 @@ static cJSON *on_ws_command(
 #if CONFIG_HOMEHUB_RETERMINAL_SHT4X
     if (strcmp(command, "sensors.read") == 0) {
         return reterminal_sht4x_command();
+    }
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_BUTTONS
+    if (strcmp(command, "buttons.read") == 0) {
+        cJSON *result = reterminal_buttons_command(params);
+        if (!result) return command_error("out_of_memory", "failed to allocate");
+        return result;
+    }
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_PINYIN
+    if (strcmp(command, "pinyin.save") == 0 ||
+        strcmp(command, "pinyin.status") == 0 ||
+        strcmp(command, "pinyin.show") == 0 ||
+        strcmp(command, "pinyin.toggle") == 0) {
+        cJSON *result = reterminal_pinyin_command(command, params, request_id,
+                                                  session_generation);
+        if (!result) return command_error("out_of_memory", "failed to allocate");
+        return result;
+    }
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_BATTERY
+    if (strcmp(command, "battery.read") == 0) {
+        cJSON *result = reterminal_battery_command();
+        if (!result) return command_error("out_of_memory", "failed to allocate");
+        return result;
     }
 #endif
 #if CONFIG_HOMEHUB_WAVESHARE_154G_SHTC3
@@ -2908,6 +2992,30 @@ void app_run(void) {
 #if CONFIG_HOMEHUB_LED_BACKEND_RETERMINAL_UC8179 || \
     CONFIG_HOMEHUB_LED_BACKEND_RETERMINAL_SPECTRA6
     reterminal_battery_init();
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_BUTTONS
+    // White buttons only (GPIO4/GPIO5). The green button (GPIO3) was
+    // already set up above by button_init() and is untouched here.
+    reterminal_buttons_init();
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_MODEM_SLEEP || CONFIG_HOMEHUB_RETERMINAL_LIGHT_SLEEP
+    // v3 battery fix: Wi-Fi modem sleep + automatic light sleep.
+    // Runs after wifi_mgr_init() above, so esp_wifi_set_ps() applies
+    // before the first connect; the module re-applies it on every
+    // reconnect. Button polling is off by default in v3 (see
+    // HOMEHUB_RETERMINAL_BUTTONS_POLL), so nothing here wakes the
+    // chip every 20 ms any more.
+    reterminal_power_init();
+#endif
+#if CONFIG_HOMEHUB_RETERMINAL_PINYIN
+    // v4 two-image pinyin toggle: runs after reterminal_buttons_init()
+    // above (which configures GPIO4/GPIO5 interrupt-disabled) and
+    // after reterminal_power_init() (so light sleep is already
+    // configured before the GPIO wake sources are registered).
+    // Configures the white buttons as interrupt wake sources, so a
+    // press wakes the chip from light sleep and flips the stored
+    // images; no polling task is started anywhere.
+    reterminal_pinyin_init();
 #endif
 
     if (!setup_complete) {

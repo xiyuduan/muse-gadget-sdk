@@ -27,6 +27,11 @@
 CONFIG_IDF_TARGET="esp32s3"
 CONFIG_MUSE_DEVICE_MODEL_ID="muse-gadget-reterminal-e1001"
 CONFIG_MUSE_DEVICE_MODEL_NAME="Seeed reTerminal E1001"
+# v4 two-image pinyin toggle: partitions_reterminal.csv appends the
+# 256 KB "pinyin" partition past prod_bak without moving any existing
+# partition, so flashing the new table needs no erase and keeps
+# pairing/Wi-Fi (NVS).
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_reterminal.csv"
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 
 # No status LED under firmware control that can show colours: the e-paper
@@ -55,3 +60,15 @@ CONFIG_SPIRAM_SPEED_80M=y
 # The BLE controller already takes ~70 KB of internal RAM on the S3; keep the
 # NimBLE host's allocations in PSRAM so pairing has room.
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+
+# Wi-Fi modem sleep from the start (same as the E1002 profile, which
+# enabled it after battery runtime testing): the station sleeps
+# between AP DTIM beacons instead of holding the radio in RX.
+CONFIG_HOMEHUB_WIFI_MIN_MODEM=y
+
+# Power management for automatic light sleep (main/reterminal_power.c,
+# HOMEHUB_RETERMINAL_LIGHT_SLEEP): the CPU halts between beacons when
+# nothing holds a power-management lock. Tickless idle is what makes
+# the halt possible; without it esp_pm_configure() refuses light sleep.
+CONFIG_PM_ENABLE=y
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y

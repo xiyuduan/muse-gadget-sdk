@@ -87,7 +87,7 @@ bool led_status_draw_rect(int x, int y, int w, int h, const uint16_t *pixels) {
     return true;
 }
 
-void led_status_draw_done(void) { s_draw_done++; }
+esp_err_t led_status_draw_done(void) { s_draw_done++; return ESP_OK; }
 
 void led_status_show_animation(void) {
     assert(s_claimed && !s_fetching);

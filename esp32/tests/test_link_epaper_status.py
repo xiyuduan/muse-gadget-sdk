@@ -336,7 +336,7 @@ int main(void) {
 
     def test_muse_images_dither_to_four_grays(self):
         led = (ROOT / "main/led_status.c").read_text()
-        done = led[led.index("void led_status_draw_done(void) {"):]
+        done = led[led.index("esp_err_t led_status_draw_done(void) {"):]
         self.assertIn("muse_ui_image_done();", done[:done.index("\n}\n")])
         ui = (ROOT / "components/muse/muse_ui.c").read_text()
         start = ui.index("static void dither_gray4_565(")

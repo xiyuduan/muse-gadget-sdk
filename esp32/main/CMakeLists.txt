@@ -64,6 +64,8 @@ set(GADGET_REQUIRES
     product_info
     bt
     esp_psram
+    esp_pm
+    esp_partition
     esp_coex
     driver
     esp_adc
@@ -129,6 +131,15 @@ if(CONFIG_HOMEHUB_SENSECAP_SENSORS)
 endif()
 if(CONFIG_HOMEHUB_RETERMINAL_SHT4X)
     list(APPEND GADGET_SRCS "reterminal_sht4x.c")
+endif()
+if(CONFIG_HOMEHUB_RETERMINAL_BUTTONS)
+    list(APPEND GADGET_SRCS "reterminal_buttons.c")
+endif()
+if(CONFIG_HOMEHUB_RETERMINAL_MODEM_SLEEP OR CONFIG_HOMEHUB_RETERMINAL_LIGHT_SLEEP)
+    list(APPEND GADGET_SRCS "reterminal_power.c")
+endif()
+if(CONFIG_HOMEHUB_RETERMINAL_PINYIN)
+    list(APPEND GADGET_SRCS "reterminal_pinyin.c")
 endif()
 if(CONFIG_HOMEHUB_WAVESHARE_154G_SHTC3)
     list(APPEND GADGET_SRCS "waveshare_154g_shtc3.c")

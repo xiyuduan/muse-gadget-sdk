@@ -109,6 +109,10 @@ void reterminal_battery_init(void) {
     }
 }
 
+bool reterminal_battery_available(void) {
+    return s_adc != NULL && s_cali != NULL;
+}
+
 bool reterminal_battery_read(int *battery_mv, int *battery_pct) {
     if (!s_adc || !s_cali || !battery_mv || !battery_pct) return false;
     int sum = 0;

@@ -645,6 +645,106 @@ menu "ESP32 Device SDK"
             tenths of a degree Celsius. The E100x sensor reads warm from board
             heat; -33 (-3.3 C, about -6 F) is a starting point for those boards.
 
+    config HOMEHUB_RETERMINAL_BUTTONS
+        bool "reTerminal E1001/E1002 white buttons (buttons.read)"
+        depends on HOMEHUB_LED_BACKEND_RETERMINAL_UC8179 || HOMEHUB_LED_BACKEND_RETERMINAL_SPECTRA6
+        default y
+        help
+            Watch the two white buttons on the reTerminal E1001/E1002
+            (GPIO4 right white, GPIO5 left white, both active-low) and
+            answer buttons.read with their press counts. Each press also
+            tries to write workspace/e1001-buttons/button-press.json on
+            the VM over the daemon request API, so a watcher can react;
+            that file is a best-effort trigger, buttons.read is the
+            authoritative channel. The green button (GPIO3,
+            pairing/wake/reset) is untouched.
+
+    config HOMEHUB_RETERMINAL_BATTERY
+        bool "reTerminal E1001/E1002 battery (battery.read)"
+        depends on HOMEHUB_LED_BACKEND_RETERMINAL_UC8179 || HOMEHUB_LED_BACKEND_RETERMINAL_SPECTRA6
+        default y
+        help
+            Answer battery.read on the reTerminal E1001/E1002, using the
+            SDK's own reterminal_battery module (GPIO21 enable, GPIO1
+            ADC, Seeed voltage curve). device.health already reports the
+            same reading; this is the direct route to it, with a reason
+            when a read fails instead of nulls.
+
+    config HOMEHUB_RETERMINAL_MODEM_SLEEP
+        bool "reTerminal E1001/E1002 Wi-Fi modem sleep (MAX_MODEM)"
+        depends on HOMEHUB_LED_BACKEND_RETERMINAL_UC8179 || HOMEHUB_LED_BACKEND_RETERMINAL_SPECTRA6
+        default y
+        help
+            Let the reTerminal E1001/E1002 radio sleep between beacons
+            (WIFI_PS_MAX_MODEM: wake every listen interval, about 1 s
+            with the listen interval wifi_mgr joins with) instead of
+            holding it in RX. Incoming traffic waits up to about a
+            second; the Link tunnel's 60 s keepalive is unaffected.
+            The board profiles also start Wi-Fi in MIN_MODEM, so
+            turning this off still leaves the E1002's tested DTIM
+            sleep, not the old always-on radio. On its own this only
+            about halves the draw: the CPU still runs at full speed.
+            Pair with HOMEHUB_RETERMINAL_LIGHT_SLEEP for the large
+            saving.
+
+    config HOMEHUB_RETERMINAL_LIGHT_SLEEP
+        bool "reTerminal E1001/E1002 automatic light sleep"
+        depends on HOMEHUB_LED_BACKEND_RETERMINAL_UC8179 || HOMEHUB_LED_BACKEND_RETERMINAL_SPECTRA6
+        default y
+        help
+            Let the CPU halt (automatic light sleep, ESP-IDF power
+            management) whenever nothing holds a power-management
+            lock: between Wi-Fi beacons, between the 50 ms
+            green-button polls and the 10 s sensor polls, and between
+            Link keepalives. RAM is retained and Wi-Fi stays
+            associated, so the device still answers device.invoke,
+            battery.read and draws, up to about a second late in
+            MAX_MODEM. The CPU is NOT powered down in light sleep
+            (no retention-memory init on this Link-only board), so it
+            wakes with its state intact. Needs CONFIG_PM_ENABLE and
+            tickless idle, which the reTerminal board profiles set.
+            Turn off in menuconfig if the tunnel misbehaves; modem
+            sleep keeps working without it.
+
+    config HOMEHUB_RETERMINAL_BUTTONS_POLL
+        bool "Poll the reTerminal white buttons every 20 ms"
+        depends on HOMEHUB_RETERMINAL_BUTTONS
+        default n
+        help
+            Run the white-button poll task (GPIO4/GPIO5 every 20 ms
+            with 50 ms debounce). Default off: a task waking 50 times
+            a second caps light sleep at 20 ms bursts and defeats most
+            of the saving. With polling off, buttons.read still
+            answers, with zero counts, and the command and the daemon
+            file signal stay wired; pressing a white button simply
+            does nothing until this is turned back on. Re-enable it
+            only together with turning light sleep off, or the buttons
+            will feel dead while the display still sleeps. The
+            interrupt-based toggle is HOMEHUB_RETERMINAL_PINYIN: it
+            wakes on a press and needs no polling at all.
+
+    config HOMEHUB_RETERMINAL_PINYIN
+        bool "reTerminal E1001/E1002 two-image pinyin toggle"
+        depends on HOMEHUB_LED_BACKEND_RETERMINAL_UC8179 || HOMEHUB_LED_BACKEND_RETERMINAL_SPECTRA6
+        depends on !HOMEHUB_RETERMINAL_BUTTONS_POLL
+        default y
+        help
+            Store the current character as two 800x480 JPEGs in a
+            dedicated 256 KB flash partition ("pinyin",
+            partitions_reterminal.csv): one without pinyin, one with.
+            pinyin.save stores one image per slot, pinyin.show draws
+            a stored image, pinyin.toggle flips between them, and
+            pinyin.status reports what is stored and shown. A press
+            of either white button (GPIO4/GPIO5) toggles, interrupt
+            only: the buttons are GPIO interrupt wake sources from
+            light sleep with a 50 ms edge-ignore debounce, and no
+            polling task runs. The toggle and the 20 ms poll task
+            are mutually exclusive for the same reason v3 turned
+            polling off: a poll loop would undo the battery fix.
+            Needs the reTerminal board profiles' partition table
+            (partitions_reterminal.csv), which appends the partition
+            past prod_bak without moving any existing one.
+
     config HOMEHUB_WAVESHARE_154G_SHTC3
         bool "Waveshare ESP32-S3-ePaper-1.54G onboard SHTC3 sensor (sensors.read)"
         depends on HOMEHUB_LED_BACKEND_WAVESHARE_EPD154G

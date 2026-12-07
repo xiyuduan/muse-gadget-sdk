@@ -34,6 +34,13 @@ class LinkWaveshare154gPageTest(unittest.TestCase):
         task = source.index("// ---- Page task")
         (out / "page_task.inc").write_text(source[task:source.index("// ---- Green LED", task)])
         (out / "sdkconfig.h").write_text("")
+        # The policy harness includes the real main/led_status.h, which
+        # includes esp_err.h (led_status_draw_done returns esp_err_t
+        # since v4.1); nothing else on this compile's include path
+        # provides it.
+        (out / "esp_err.h").write_text(
+            "#pragma once\ntypedef int esp_err_t;\n#define ESP_OK 0\n"
+            "#define ESP_FAIL -1\n#define ESP_ERR_INVALID_STATE 0x103\n")
         cc = shlex.split(os.environ.get("CC", "cc"))
         cmd = [*cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", str(out), "-I", str(ROOT / "main"),
                str(ROOT / "tests/link_waveshare_154g_page_harness.c"), str(ROOT / "main/pixel_font.c"),
